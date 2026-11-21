@@ -54,6 +54,21 @@ cargo build --release           # binary at ./target/release/ytb-wayback
 
 ## Usage
 
+### Web app
+
+The repository also includes a small Rust HTTP frontend for local use. Build
+the binaries, then start the web server beside the CLI binary:
+
+```bash
+cargo build --release
+./target/release/ytb-wayback-web
+# open http://127.0.0.1:8080
+```
+
+Set `YTB_WAYBACK_ADDR=0.0.0.0:8080` to listen on another interface. The web
+server runs the same `ytb-wayback` resolver and downloader as the CLI; set
+`YTB_WAYBACK_BIN` when the CLI binary lives somewhere else.
+
 ```text
 ytb-wayback <INPUT> [options]
 
