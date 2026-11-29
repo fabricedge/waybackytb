@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,15 +20,15 @@
   <div class="shell">
     <header class="top"><div class="brand"><b>YTB</b> / WAYBACK</div><div class="status"><span class="dot"></span>archive relay online</div></header>
     <main>
-      <section class="hero"><p class="eyebrow">A small tool for lost links</p><h1>Bring a<br><em>video</em> back.</h1><p class="lede">Paste a YouTube link or video ID. We’ll look for the original media captured by the Internet Archive and return the best copy we can find.</p></section>
-      <section class="panel"><h2>Find an archived copy</h2><p>Works with YouTube URLs, video IDs, and pinned Wayback snapshots.</p><form id="form"><label class="field-label" for="input">Video link or ID</label><div class="input-wrap"><input id="input" name="input" placeholder="youtube.com/watch?v=…" autocomplete="url" required><button id="submit" type="submit">Download</button></div></form><div class="message" id="message" role="status"></div><div class="fine">Only download videos you have permission to use.</div></section>
+      <section class="hero"><p class="eyebrow">Uma ferramenta para links perdidos</p><h1>Traga o<br><em>vídeo</em> de volta.</h1><p class="lede">Cole um link ou ID do YouTube. Vamos procurar a mídia original preservada pelo Internet Archive e baixar a melhor cópia disponível.</p></section>
+      <section class="panel"><h2>Encontre uma cópia arquivada</h2><p>Aceita links do YouTube, IDs de vídeo e capturas específicas do Wayback.</p><form id="form"><label class="field-label" for="input">Link ou ID do vídeo</label><div class="input-wrap"><input id="input" name="input" placeholder="youtube.com/watch?v=…" autocomplete="url" required><button id="submit" type="submit">Baixar</button></div></form><div class="message" id="message" role="status" aria-live="polite"></div><div class="fine">Baixe apenas vídeos que você tem autorização para usar.</div></section>
     </main>
-    <section class="lower"><div class="item"><strong>Archive first</strong><span>Looks through captured media, not the live YouTube player.</span></div><div class="item"><strong>Best available</strong><span>Chooses the largest stored copy by default.</span></div><div class="item"><strong>Rust powered</strong><span>Fast, dependency-light backend built for the Wayback archive.</span></div></section>
-    <footer><span>ytb-wayback / open source</span><span>internet archive relay</span></footer>
+    <section class="lower"><div class="item"><strong>Busca no arquivo</strong><span>Procura a mídia preservada, sem depender do player atual do YouTube.</span></div><div class="item"><strong>Melhor cópia</strong><span>Seleciona a maior versão armazenada por padrão.</span></div><div class="item"><strong>Feito em Rust</strong><span>Backend rápido e leve, preparado para consultar o Wayback.</span></div></section>
+    <footer><span>ytb-wayback / código aberto</span><span>Internet Archive</span></footer>
   </div>
   <script>
     const form=document.querySelector('#form'), input=document.querySelector('#input'), button=document.querySelector('#submit'), message=document.querySelector('#message');
-    form.addEventListener('submit',async event=>{event.preventDefault(); const value=input.value.trim(); if(!value)return; button.disabled=true; message.textContent='Searching the archive…'; try{const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:value})}); if(!response.ok){const data=await response.json().catch(()=>({})); throw new Error(data.error||'No downloadable capture found.')} const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=(response.headers.get('Content-Disposition')||'').split('filename="')[1]?.split('"')[0]||'archived-video'; link.click(); URL.revokeObjectURL(url); message.textContent='Download ready.'}catch(error){message.textContent=error.message}finally{button.disabled=false}});
+    form.addEventListener('submit',async event=>{event.preventDefault(); const value=input.value.trim(); if(!value)return; button.disabled=true; message.textContent='Buscando no arquivo…'; try{const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:value})}); if(!response.ok){const data=await response.json().catch(()=>({})); throw new Error(data.error||'Nenhuma captura para baixar foi encontrada.')} const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=(response.headers.get('Content-Disposition')||'').split('filename="')[1]?.split('"')[0]||'video-arquivado'; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); message.textContent='Download pronto.'}catch(error){message.textContent=error.message}finally{button.disabled=false}});
   </script>
 </body>
 </html>

@@ -25,30 +25,54 @@ fn main() -> std::io::Result<()> {
 fn handle(mut stream: TcpStream) -> std::io::Result<()> {
     let mut request = Vec::new();
     let mut chunk = [0_u8; 4096];
+    let mut header_end;
+    let mut content_length;
     loop {
         let count = stream.read(&mut chunk)?;
         if count == 0 {
-            break;
+            return Ok(());
         }
         request.extend_from_slice(&chunk[..count]);
-        if let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
-            let headers = String::from_utf8_lossy(&request[..header_end]);
-            let content_length = headers
-                .lines()
-                .find_map(|line| {
-                    line.strip_prefix("Content-Length:")
-                        .and_then(|value| value.trim().parse::<usize>().ok())
-                })
-                .unwrap_or(0);
-            if request.len() >= header_end + 4 + content_length {
-                break;
+        let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") else {
+            if request.len() > 16 * 1024 {
+                return respond(
+                    &mut stream,
+                    400,
+                    "text/plain; charset=utf-8",
+                    b"Headers too large",
+                    None,
+                );
             }
+            continue;
+        };
+        header_end = end;
+        let headers = String::from_utf8_lossy(&request[..header_end]);
+        content_length = headers
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse::<usize>().ok())
+                    .flatten()
+            })
+            .unwrap_or(0);
+        if content_length > 16 * 1024 {
+            return respond(
+                &mut stream,
+                413,
+                "text/plain; charset=utf-8",
+                b"Request too large",
+                None,
+            );
+        }
+        if request.len() >= header_end + 4 + content_length {
+            break;
         }
     }
-    let request = String::from_utf8_lossy(&request);
-    let Some((head, body)) = request.split_once("\r\n\r\n") else {
-        return Ok(());
-    };
+    let head = String::from_utf8_lossy(&request[..header_end]);
+    let body_start = header_end + 4;
+    let body_end = body_start + content_length;
+    let body = String::from_utf8_lossy(&request[body_start..body_end]);
     let mut lines = head.lines();
     let Some(request_line) = lines.next() else {
         return Ok(());
@@ -65,7 +89,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             INDEX.as_bytes(),
             None,
         ),
-        ("POST", "/api/download") => download(&mut stream, body),
+        ("POST", "/api/download") => download(&mut stream, &body),
         _ => respond(
             &mut stream,
             404,
@@ -105,40 +129,89 @@ fn download(stream: &mut TcpStream, body: &str) -> std::io::Result<()> {
                 .map(|path| path.with_file_name("ytb-wayback"))
         })
         .unwrap_or_else(|| PathBuf::from("ytb-wayback"));
-    let result = Command::new(binary)
+    let result = Command::new(&binary)
         .arg(&input)
         .arg("--output")
         .arg(&temp)
         .output();
-    let file = result.ok().and_then(|output| {
-        if !output.status.success() {
-            return None;
+    match result {
+        Ok(output) if output.status.success() => {}
+        Ok(output) => {
+            let _ = fs::remove_dir_all(&temp);
+            let detail = String::from_utf8_lossy(&output.stderr);
+            let detail = detail.trim();
+            let message = if detail.is_empty() {
+                "No downloadable archive capture found."
+            } else {
+                detail
+            };
+            let body = serde_json::json!({"error": message}).to_string();
+            return respond(
+                stream,
+                422,
+                "application/json; charset=utf-8",
+                body.as_bytes(),
+                None,
+            );
         }
-        find_media(&temp)
-    });
-    let Some(file) = file else {
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temp);
+            let message = format!("Could not start downloader {}: {error}", binary.display());
+            let body = serde_json::json!({"error": message}).to_string();
+            return respond(
+                stream,
+                500,
+                "application/json; charset=utf-8",
+                body.as_bytes(),
+                None,
+            );
+        }
+    }
+    let Some(file) = find_media(&temp) else {
         let _ = fs::remove_dir_all(&temp);
         return respond(
             stream,
-            422,
-            "application/json",
-            br#"{"error":"The archive did not return a downloadable capture for this link."}"#,
+            500,
+            "application/json; charset=utf-8",
+            br#"{"error":"Downloader succeeded but no media file was produced."}"#,
             None,
         );
     };
-    let bytes = fs::read(&file)?;
+    let mut input = fs::File::open(&file)?;
+    let length = input.metadata()?.len();
     let filename = file
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("video.webm");
-    let disposition = format!("attachment; filename=\"{}\"", filename.replace('"', "_"));
-    let result = respond(
+        .unwrap_or("video.bin");
+    let safe_filename: String = filename
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let disposition = format!("attachment; filename=\"{safe_filename}\"");
+    write_headers(
         stream,
         200,
         "application/octet-stream",
-        &bytes,
+        length,
         Some(&disposition),
-    );
+    )?;
+    let mut buffer = [0_u8; 64 * 1024];
+    let result = loop {
+        let count = match input.read(&mut buffer) {
+            Ok(0) => break Ok(()),
+            Ok(count) => count,
+            Err(error) => break Err(error),
+        };
+        if let Err(error) = stream.write_all(&buffer[..count]) {
+            break Err(error);
+        }
+    };
     let _ = fs::remove_dir_all(&temp);
     result
 }
@@ -171,18 +244,29 @@ fn respond(
     body: &[u8],
     disposition: Option<&str>,
 ) -> std::io::Result<()> {
+    write_headers(stream, status, content_type, body.len() as u64, disposition)?;
+    stream.write_all(body)
+}
+
+fn write_headers(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    content_length: u64,
+    disposition: Option<&str>,
+) -> std::io::Result<()> {
     let phrase = match status {
         200 => "OK",
         400 => "Bad Request",
         404 => "Not Found",
         422 => "Unprocessable Entity",
+        413 => "Payload Too Large",
         _ => "Error",
     };
-    let mut headers = format!("HTTP/1.1 {status} {phrase}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
+    let mut headers = format!("HTTP/1.1 {status} {phrase}\r\nContent-Type: {content_type}\r\nContent-Length: {content_length}\r\nConnection: close\r\n");
     if let Some(disposition) = disposition {
         headers.push_str(&format!("Content-Disposition: {disposition}\r\n"));
     }
     headers.push_str("\r\n");
-    stream.write_all(headers.as_bytes())?;
-    stream.write_all(body)
+    stream.write_all(headers.as_bytes())
 }
