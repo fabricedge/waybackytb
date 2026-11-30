@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Handle split HTTP request bodies and reject oversized web requests.
 - Translate the web app interface and download progress into Brazilian Portuguese.
 - Add a production Docker image for Coolify deployments.
+- Allow slow archived media streams to finish instead of timing out after one minute.
 
 ## [0.2.0] - 2026-09-19
 
