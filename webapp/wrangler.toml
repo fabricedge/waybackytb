@@ -1,0 +1,19 @@
+name = "ytb-wayback"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Rota do domínio (criada também no painel/API):
+# routes = [{ pattern = "ytbwb.elafi.store/*", zone_name = "elafi.store" }]
+
+# D1 (billing: chaves, saldos, uso)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "ytbwb"
+# database_id = "<id-do-banco>"
+
+# Secrets (definir por `wrangler secret put <NOME>` ou painel -> Settings -> Variables):
+#   OPENROUTER_API_KEY   — sua chave no OpenRouter (dono do gateway)
+#   STRIPE_SECRET_KEY    — sk_test_... / sk_live_... do Stripe
+#   STRIPE_WEBHOOK_SECRET— signing secret do endpoint /stripe/webhook no Stripe
+#   ADMIN_PASSWORD       — senha do dashboard /admin
