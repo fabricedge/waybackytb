@@ -100,22 +100,26 @@ async function runSchema(dbId) {
 }
 
 async function uploadWorker(dbId) {
+  const bindings = [{ name: 'DB', type: 'd1', id: dbId }];
+  for (const [name, value] of Object.entries(secrets)) {
+    if (value) bindings.push({ name, type: 'secret_text', text: value });
+  }
   const metadata = JSON.stringify({
     main_module: 'worker.js',
     compatibility_date: '2026-12-01',
-    bindings: [
-      { name: 'DB', type: 'd1', id: dbId },
-    ],
+    bindings,
   });
   const form = new FormData();
   form.append('metadata', new Blob([metadata], { type: 'application/json' }));
   form.append('worker.js', new Blob([SCRIPT], { type: 'application/javascript+module' }), 'worker.js');
   const r = await api('PUT', `/accounts/${ACCOUNT}/workers/scripts/ytb-wayback`, form, true);
-  console.log('[worker] upload ok');
+  console.log('[worker] upload ok (bindings: DB + ' + Object.keys(secrets).filter((k) => secrets[k]).length + ' secrets)');
   return r;
 }
 
 async function setSecrets() {
+  // Secrets já vão no metadata do upload (inline, tipo secret_text).
+  // Mantido por compatibilidade caso queira definir por fora.
   for (const [name, value] of Object.entries(secrets)) {
     if (!value) { console.log(`[secrets] pulando ${name}`); continue; }
     await api('PUT', `/accounts/${ACCOUNT}/workers/scripts/ytb-wayback/secrets`, { name, text: value, type: 'secret_text' });
@@ -156,10 +160,14 @@ if (!ZONE) {
 
 const dbId = await findOrCreateD1();
 await runSchema(dbId);
-await uploadWorker(dbId);
-await setSecrets();
-await ensureDns();
+await uploadWorker(dbId); // secrets vão inline no metadata (evita o bug do PUT /secrets que apaga bindings)
 await ensureRoute();
-console.log('\nDeploy completo! Teste:');
+try {
+  await ensureDns();
+} catch (e) {
+  console.warn('[dns] não criado (token sem permissão de DNS):', String(e.message || e).slice(0, 160));
+  console.warn('[dns] opcional: criar registro A/AAAA ytmb "ytbwb" proxied no painel, ou aguardar MCP. A rota Worker já atende o domínio.');
+}
+console.log('\nDeploy complete! Teste:');
 console.log('  curl -s https://ytbwb.elafi.store/v1/models');
 console.log('  curl -s https://ytbwb.elafi.store/');

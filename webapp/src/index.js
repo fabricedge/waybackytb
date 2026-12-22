@@ -1,6 +1,11 @@
 const BASE = 'https://web.archive.org';
 const UA = 'ytb-wayback-web/0.1 (+https://ytbwb.elafi.store)';
 
+// Bindings de runtime. Em module workers chegam via `env` (2º arg do fetch),
+// NÃO como globals. Atribuídos no topo de fetch(); fallback para
+// globalThis.* mantém o repro/teste local funcionando.
+let DB, ADMIN_PASSWORD, OPENROUTER_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET;
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
@@ -916,7 +921,14 @@ var t=sessionStorage.getItem('tok');if(t){tok=t;show()}
 </body></html>`;
 
 export default {
-  async fetch(request) {
+  async fetch(request, env = {}) {
+    // Bindings chegam no objeto `env` (module worker), não como globals.
+    DB = env.DB ?? globalThis.DB;
+    ADMIN_PASSWORD = env.ADMIN_PASSWORD ?? globalThis.ADMIN_PASSWORD;
+    OPENROUTER_API_KEY = env.OPENROUTER_API_KEY ?? globalThis.OPENROUTER_API_KEY;
+    STRIPE_SECRET_KEY = env.STRIPE_SECRET_KEY ?? globalThis.STRIPE_SECRET_KEY;
+    STRIPE_WEBHOOK_SECRET = env.STRIPE_WEBHOOK_SECRET ?? globalThis.STRIPE_WEBHOOK_SECRET;
+
     const url = new URL(request.url);
     const host = url.host;
 
