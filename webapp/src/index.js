@@ -695,13 +695,13 @@ async function handleEmbeddings(request) {
   const promptTokens = Math.round(upstreamJson?.usage?.prompt_tokens ?? estimateTokens(body.input));
   const costNano = Math.max(0, promptTokens * CHARGE_NANO_PER_TOKEN);
   if (costNano > 0) {
-    const upd = DB.prepare('UPDATE keys SET balance_nano = balance_nano - ?1 WHERE key_id = ?2 AND enabled = 1 AND balance_nano >= ?1')
+    const upd = await DB.prepare('UPDATE keys SET balance_nano = balance_nano - ?1 WHERE key_id = ?2 AND enabled = 1 AND balance_nano >= ?1')
       .bind(costNano, key.key_id).run();
     if (upd.meta.changes === 0) {
       return json({ error: { message: 'Saldo insuficiente. Faça um top-up em POST /billing/topup ou pelo dashboard.' } }, 402);
     }
     try {
-      DB.prepare('INSERT INTO usage (key_id, model, prompt_tokens, cost_nano, created_at) VALUES (?,?,?,?,?)')
+      await DB.prepare('INSERT INTO usage (key_id, model, prompt_tokens, cost_nano, created_at) VALUES (?,?,?,?,?)')
         .bind(key.key_id, ALLOWED_MODEL, promptTokens, costNano, Date.now()).run();
     } catch {}
   }
@@ -736,8 +736,10 @@ async function handleTopup(request, host) {
   const amountCents = Math.round(dollars * 100);
   const form = {
     mode: 'payment',
-    amount: String(amountCents),
-    currency: 'usd',
+    'line_items[0][quantity]': '1',
+    'line_items[0][price_data][currency]': 'usd',
+    'line_items[0][price_data][unit_amount]': String(amountCents),
+    'line_items[0][price_data][product_data][name]': 'Créditos ytb-wayback',
     success_url: body.success_url || 'https://' + host + '/admin?paid=1',
     cancel_url: body.cancel_url || 'https://' + host + '/admin',
     client_reference_id: keyId,
@@ -776,10 +778,10 @@ async function handleStripeWebhook(request) {
     const keyId = (obj.metadata && obj.metadata.key_id) || obj.client_reference_id || '';
     const amountNano = Math.round((obj.amount_total || 0) * 1e7); // cents => nano USD
     if (keyId && amountNano > 0) {
-      const ins = DB.prepare('INSERT OR IGNORE INTO topups (key_id, stripe_session, amount_nano, status, created_at) VALUES (?,?,?,?,?)')
+      const ins = await DB.prepare('INSERT OR IGNORE INTO topups (key_id, stripe_session, amount_nano, status, created_at) VALUES (?,?,?,?,?)')
         .bind(keyId, obj.id, amountNano, 'completed', Date.now()).run();
       if (ins.meta.changes === 1) {
-        DB.prepare('UPDATE keys SET balance_nano = balance_nano + ? WHERE key_id = ?').bind(amountNano, keyId).run();
+        await DB.prepare('UPDATE keys SET balance_nano = balance_nano + ? WHERE key_id = ?').bind(amountNano, keyId).run();
       }
     }
   }
@@ -809,7 +811,7 @@ async function handleAdminApi(request, url) {
       try { body = await request.json(); } catch { body = {}; }
       const { keyId, full, hash } = await generateUserKey();
       const initial = Math.max(0, Math.round(Number(body.initial_dollars || 0) * 1e9));
-      DB.prepare('INSERT INTO keys (key_id, key_hash, name, balance_nano, enabled, created_at) VALUES (?,?,?,?,1,?)')
+      await DB.prepare('INSERT INTO keys (key_id, key_hash, name, balance_nano, enabled, created_at) VALUES (?,?,?,?,1,?)')
         .bind(keyId, hash, String(body.name || keyId), initial, Date.now()).run();
       return json({ ok: true, key_id: keyId, api_key: full, initial_dollars: Number(body.initial_dollars || 0) });
     }
@@ -845,12 +847,12 @@ async function handleAdminApi(request, url) {
       try { body = await request.json(); } catch { body = {}; }
       const delta = Number(body.delta_dollars || 0);
       if (!Number.isFinite(delta)) return json({ error: 'delta_dollars inválido.' }, 400);
-      DB.prepare('UPDATE keys SET balance_nano = balance_nano + ? WHERE key_id = ?').bind(Math.round(delta * 1e9), keyId).run();
+      await DB.prepare('UPDATE keys SET balance_nano = balance_nano + ? WHERE key_id = ?').bind(Math.round(delta * 1e9), keyId).run();
       const r2 = await DB.prepare('SELECT balance_nano FROM keys WHERE key_id = ?').bind(keyId).first();
       return json({ ok: true, key_id: keyId, balance_dollars: (r2 ? r2.balance_nano : 0) / 1e9 });
     }
     const enabled = action === 'enable' ? 1 : 0;
-    DB.prepare('UPDATE keys SET enabled = ? WHERE key_id = ?').bind(enabled, keyId).run();
+    await DB.prepare('UPDATE keys SET enabled = ? WHERE key_id = ?').bind(enabled, keyId).run();
     return json({ ok: true, key_id: keyId, enabled: !!enabled });
   }
 
