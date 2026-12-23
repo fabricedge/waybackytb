@@ -39,7 +39,7 @@ npx wrangler@4 deploy
 # criar banco D1 (pela 1ª vez):
 npx wrangler d1 create ytbwb
 
-# secrets:
+# secrets (fonte de verdade: Infisical, env `prod`, projeto `waybackytb`):
 npx wrangler secret put OPENROUTER_API_KEY
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
@@ -47,6 +47,30 @@ npx wrangler secret put ADMIN_PASSWORD
 
 # banco: rodar as tabelas (ver src/index.js, seção D1 schema)
 ```
+
+### Secrets no Infisical (fonte de verdade)
+
+As 4 secrets vivem no Infisical self-hosted (`infisical.elafi.store:8443`, org `orgmek`),
+projeto `waybackytb`, ambiente `prod` — a mesma fonte usada nos demais projects do repo.
+
+```sh
+# listar (mostra só o nome; valores com --show-values):
+infisical secrets-manager secrets get --env prod
+
+# atualizar uma secret e propagar para o Worker:
+infisical secrets-manager secrets update STRIPE_SECRET_KEY=sk_live_... --env prod
+infisical secrets-manager secrets export --env prod --format=dotenv 2>/dev/null \
+  | ./scripts/sync-secrets-to-wrangler.sh
+```
+
+Propagar todas as secrets do Infisical para o Worker Cloudflare:
+
+```sh
+infisical secrets-manager secrets export --env prod --format=dotenv 2>/dev/null \
+  | ./scripts/sync-secrets-to-wrangler.sh
+```
+
+O `.infisical.yaml` (raiz do `webapp/`) só guarda o `project-id` — não tem valor de secret — e pode ser versionado.
 
 No painel Cloudflare (zona `elafi.store`):
 1. DNS: criar `ytbwb` (A proxied, ex. `192.0.2.1`) — registro específico vence o wildcard `*.elafi.store`.
