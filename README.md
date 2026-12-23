@@ -14,12 +14,6 @@ it is just not obvious to find or fetch. `ytb-wayback` locates that archived
 stream and pulls it down, with resumable downloads and a JSON metadata
 sidecar.
 
-## Web app (online)
-
-Try the web app live: **[https://ytbwb.elafi.store](https://ytbwb.elafi.store)** —
-search transcripts of archived videos, get embeddings via a paid OpenRouter
-gateway, and top up credits with Stripe. Source lives in a private repository.
-
 ## Download binaries
 
 Pre-built binaries are attached to each
