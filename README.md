@@ -54,6 +54,34 @@ cargo build --release           # binary at ./target/release/ytb-wayback
 
 ## Usage
 
+### Web app
+
+The repository also includes a small Rust HTTP frontend in Brazilian
+Portuguese for local use. Build the binaries, then start the web server beside
+the CLI binary:
+
+```bash
+cargo build --release
+./target/release/ytb-wayback-web
+# open http://127.0.0.1:8080
+```
+
+Each request is limited to 16 KiB of headers and body. Media is streamed to
+the browser in chunks, so the server does not need to hold the complete video
+in memory.
+
+#### Container / Coolify
+
+The repository includes a production container definition. In Coolify, create
+an application from this repository, set the exposed port to `8080`, and use
+the default start command from the `Dockerfile`. The container binds to
+`0.0.0.0:8080` and keeps the CLI beside the web server so downloads work in
+the same runtime.
+
+Set `YTB_WAYBACK_ADDR=0.0.0.0:8080` to listen on another interface. The web
+server runs the same `ytb-wayback` resolver and downloader as the CLI; set
+`YTB_WAYBACK_BIN` when the CLI binary lives somewhere else.
+
 ```text
 ytb-wayback <INPUT> [options]
 

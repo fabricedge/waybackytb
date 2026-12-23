@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Stream web downloads in bounded memory and return actionable downloader errors.
+- Handle split HTTP request bodies and reject oversized web requests.
+- Translate the web app interface and download progress into Brazilian Portuguese.
+- Add a production Docker image for Coolify deployments.
+- Allow slow archived media streams to finish instead of timing out after one minute.
+
 ## [0.2.0] - 2026-09-19
 
 ### Added

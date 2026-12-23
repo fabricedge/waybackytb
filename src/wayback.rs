@@ -49,8 +49,11 @@ impl Wayback {
     pub fn new(retries: u32, base_delay_ms: u64) -> Self {
         let agent: Agent = Config::builder()
             .user_agent(USER_AGENT)
-            .timeout_global(Some(Duration::from_secs(120)))
-            .timeout_per_call(Some(Duration::from_secs(60)))
+            // Archived media can be delivered very slowly, especially for
+            // older captures. Keep the connection bounded, but allow a
+            // several-minute body read instead of failing a valid stream.
+            .timeout_global(Some(Duration::from_secs(900)))
+            .timeout_per_call(Some(Duration::from_secs(300)))
             .max_redirects(5)
             .build()
             .into();

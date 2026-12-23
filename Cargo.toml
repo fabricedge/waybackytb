@@ -10,6 +10,10 @@ repository = "https://github.com/fabricedge/waybackytb"
 readme = "README.md"
 rust-version = "1.74"
 
+[[bin]]
+name = "ytb-wayback-web"
+path = "src/bin/web.rs"
+
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
